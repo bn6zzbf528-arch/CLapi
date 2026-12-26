@@ -1,6 +1,8 @@
-# Bei jedem Hochladen baut GitHub das Plugin auf einem Intel-Mac, laesst alle
-# Tests laufen (auch das echte Fenster) und legt die fertige Datei unter
-# "Actions" -> letzter Lauf -> "Artifacts" ab.
+# Bei jedem Hochladen baut GitHub das Plugin, laesst alle Tests laufen (auch das
+# echte Fenster) und legt die fertige Datei unter "Actions" -> letzter Lauf ->
+# "Artifacts" ab. Gebaut wird immer fuer Intel und Apple Silicon zugleich.
+# Intel-Macs sind bei GitHub knapp, deshalb kommt die Datei vom anderen Runner,
+# und der Intel-Mac prueft sie zusaetzlich.
 name: Build
 on:
   push:
@@ -9,7 +11,14 @@ on:
 
 jobs:
   mac:
-    runs-on: macos-15-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-15, name: Apple-Silicon, upload: true }
+          - { os: macos-15-intel, name: Intel, upload: false }
+    name: mac ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -29,13 +38,14 @@ jobs:
           mkdir dist
           ditto -c -k --keepParent build/CLapi.clap dist/CLapi.clap.zip
       - uses: actions/upload-artifact@v4
+        if: matrix.upload
         with:
           name: CLapi-0.1-macOS
           path: dist/*
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Fenster-Bild
+          name: Fenster-Bild-${{ matrix.name }}
           path: build/fenster.png
           if-no-files-found: warn
 
