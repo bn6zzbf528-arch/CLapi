@@ -65,13 +65,19 @@ int main(int argc, char** argv) {
     WKWebView* web = FindWeb(win.contentView);
     CHECK(web != nil, "WebView da");
 
-    CHECK(Wait(40, [&] { return h.Save().size() > 5000; }), "Oberflaeche hat ihre Partitur geschickt");
+    CHECK(Wait(40, [&] { return h.Save().find("clapi 1") != std::string::npos; }), "Oberflaeche hat ihre Partitur geschickt");
     std::printf("    Safari-Kern: %s\n", Js(web, @"navigator.userAgent").UTF8String);
     CHECK(!h.dirty, "Oeffnen allein gilt nicht als Aenderung");
     CHECK(Notes(h, 0, 16) == 14, "Beispielprojekt spielt 14 Noten");
 
     h.Process(130.5 / 4, true, 120, 512);
     CHECK(Wait(5, [&] { return Js(web, @"[S.view.start,T.mode].join()").UTF8String == std::string("128,1"); }), "Anzeige folgt der Position");
+    // Auf dem Runner ist das Fenster verdeckt, dort zeichnet niemand von selbst: drei Bilder von Hand
+    Js(web, @"for(let i=0;i<3;i++){dirty=true;frame(performance.now());}'ok'");
+    NSString* drawn = Js(web, @"['cvSum','cvAmp'].map(id=>{const c=document.getElementById(id),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,s=new Set();for(let i=0;i<d.length;i+=4)s.add(d[i]<<16|d[i+1]<<8|d[i+2]);return s.size;}).join()");
+    std::printf("    Farben in Result und Volume: %s\n", drawn.UTF8String);
+    int c1 = 0, c2 = 0;
+    CHECK(std::sscanf(drawn.UTF8String, "%d,%d", &c1, &c2) == 2 && c1 > 50 && c2 > 30, "Kurven sind gezeichnet");
     auto shot = std::make_shared<bool>(false);
     [web takeSnapshotWithConfiguration:nil completionHandler:^(NSImage* img, NSError* e) {
       if (img && argc > 2) {

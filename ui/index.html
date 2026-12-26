@@ -422,7 +422,7 @@ function load(){if(HOST)return null;try{const s=localStorage.getItem('modlab.v1'
 /* ---------- change tracking ---------- */
 let dirty=true;
 let VER=0;   // counts up only, also across undo, so caches and the plugin always notice
-function changed(persist){S.ver=++VER;dirty=true;drumRes=null;if(persist!==false)save();}
+function changed(persist){S.ver=++VER;dirty=true;drumRes=null;hostSync();if(persist!==false)save();}
 
 /* ---------- lanes ---------- */
 const lanes=[];
@@ -656,8 +656,9 @@ function scoreText(){
   for(const n of evalDrums().notes)for(let k=0;k<n.rat;k++)o.push(`hit ${f4(n.s+n.nud/100+k/n.rat)} ${DRUMKEY[n.inst]} ${f4(n.vel/127)} ${f4(.5/n.rat)}`);
   o.push('end');return o.join('\n');
 }
-let sentVer=-1,sentAt=0,hostReady=false;   // nothing is sent before the plugin has answered with the saved project
-function hostSync(ts){if(HOST&&hostReady&&S.ver!==sentVer&&ts-sentAt>30){sentVer=S.ver;sentAt=ts;HOST.postMessage({type:'score',text:scoreText()});}}
+let sendT=0,hostReady=false;   // nothing is sent before the plugin has answered with the saved project
+// on a timer of its own: animation frames stop while the window is covered
+function hostSync(){if(HOST&&hostReady&&!sendT)sendT=setTimeout(()=>{sendT=0;HOST.postMessage({type:'score',text:scoreText()});},30);}
 function hostPos(){return T.pos+(T.mode?Math.min(.25,(performance.now()-T.at)/1000)*T.bpm/15:0);}
 window.clapi={
   tick(pos,mode,bpm,count){
@@ -668,7 +669,7 @@ window.clapi={
   },
   load(str){
     if(str)try{S=deserialize(str);HIST.length=REDO.length=0;rebuildAll();}catch(e){}
-    hostReady=true;sentVer=-1;if(!str)save();
+    hostReady=true;hostSync();if(!str)save();
   }
 };
 function setupHost(){
@@ -1137,7 +1138,7 @@ function setupControls(){
   $('#bpm').onchange=e=>{S.bpm=clamp(+e.target.value||110,40,240);changed();syncControls();};
   $('#base').onchange=e=>{pushHistory();const d=+e.target.value-S.sum.base;S.sum.base+=d;S.sum.lo+=d;S.sum.hi+=d;changed();};
   $('#bars').onchange=e=>{S.view.bars=+e.target.value;dirty=true;save();};
-  num('#glide',v=>{S.sum.glide=v;S.ver=++VER;});num('#over',v=>{S.sum.over=v;S.ver=++VER;});
+  num('#glide',v=>{S.sum.glide=v;changed(false);});num('#over',v=>{S.sum.over=v;changed(false);});
   $('#parts').onchange=e=>{S.sum.parts=e.target.checked;dirty=true;save();};
   $('#volOnPitch').onchange=e=>{S.sum.vol=e.target.checked;dirty=true;save();};
   $('#selLayer').onchange=e=>{S.sel=+e.target.value;markSel();save();};
@@ -1172,7 +1173,6 @@ function rebuildAll(){
   buildLayers();buildMod();buildRules();syncControls();syncAmpUI();updateInfo();changed(false);
 }
 function frame(ts){
-  hostSync(ts);
   const dt=Math.min(.05,(ts-(lastFrame||ts))/1000);lastFrame=ts;
   if(ST&&(ST.tool==='dent'||ST.tool==='smooth'||ST.tool==='snap'))(!ST.amp&&brushFrame(dt));
   if(dirty||S.play){
