@@ -8,9 +8,9 @@ Version 0.1 ist der erste Test: Fenster, Synchronisation und Notenausgabe.
 
 ## Installation (macOS)
 
-1. Auf GitHub oben **Actions** öffnen, den neuesten grünen Lauf anklicken und
-   unten bei *Artifacts* **CLapi-0.1-macOS** herunterladen (dafür muss man
-   angemeldet sein).
+1. Auf GitHub oben **Actions** öffnen, den neuesten Lauf anklicken und unten bei
+   *Artifacts* eine der Dateien **CLapi-0.1-macOS-…** herunterladen (dafür muss
+   man angemeldet sein). Sie sind gleichwertig und laufen auf Intel und Apple Silicon.
 2. Entpacken, bis `CLapi.clap` da ist.
 3. Im Finder *Gehe zu → Gehe zum Ordner…* `~/Library/Audio/Plug-Ins/CLAP`
    öffnen und `CLapi.clap` hineinlegen.
