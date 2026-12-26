@@ -5,6 +5,7 @@
 
 #include <cmath>
 #include <functional>
+#include <memory>
 
 #include "mini_host.h"
 
@@ -24,9 +25,9 @@ static WKWebView* FindWeb(NSView* v) {
 }
 static NSString* Js(WKWebView* web, NSString* code) {
   __block NSString* out = nil;
-  __block bool done = false;
-  [web evaluateJavaScript:code completionHandler:^(id r, NSError* e) { out = e ? e.description : [NSString stringWithFormat:@"%@", r]; done = true; }];
-  Wait(10, [&] { return done; });
+  auto done = std::make_shared<bool>(false);
+  [web evaluateJavaScript:code completionHandler:^(id r, NSError* e) { out = e ? e.description : [NSString stringWithFormat:@"%@", r]; *done = true; }];
+  Wait(10, [&] { return *done; });
   return out ?: @"(keine Antwort)";
 }
 static int Notes(MiniHost& h, double from, double beats) {
@@ -71,16 +72,16 @@ int main(int argc, char** argv) {
 
     h.Process(130.5 / 4, true, 120, 512);
     CHECK(Wait(5, [&] { return Js(web, @"[S.view.start,T.mode].join()").UTF8String == std::string("128,1"); }), "Anzeige folgt der Position");
-    __block bool shot = false;
+    auto shot = std::make_shared<bool>(false);
     [web takeSnapshotWithConfiguration:nil completionHandler:^(NSImage* img, NSError* e) {
       if (img && argc > 2) {
         NSBitmapImageRep* rep = [NSBitmapImageRep imageRepWithData:img.TIFFRepresentation];
         [[rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:[NSString stringWithUTF8String:argv[2]] atomically:YES];
       }
       if (e) std::printf("    Bild: %s\n", e.description.UTF8String);
-      shot = img != nil;
+      *shot = img != nil;
     }];
-    CHECK(Wait(10, [&] { return shot; }), "Bild gespeichert");
+    CHECK(Wait(10, [&] { return *shot; }), "Bild gespeichert");
 
     Js(web, @"S.layers[0].name='M\u00fcller \"x\"';S.amp.objs.length=1;changed();buildLayers();'ok'");
     CHECK(Wait(5, [&] { return h.dirty; }), "Aenderung wird dem Projekt gemeldet");
