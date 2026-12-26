@@ -1,0 +1,48 @@
+# Bei jedem Hochladen baut GitHub das Plugin auf einem Intel-Mac, laesst alle
+# Tests laufen (auch das echte Fenster) und legt die fertige Datei unter
+# "Actions" -> letzter Lauf -> "Artifacts" ab.
+name: Build
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  mac:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Konfigurieren
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Bauen
+        run: cmake --build build --parallel 3
+      - name: Signieren
+        run: |
+          codesign --force --deep --sign - build/CLapi.clap
+          codesign --verify --verbose build/CLapi.clap
+          lipo -info build/CLapi.clap/Contents/MacOS/CLapi
+      - name: Testen
+        run: ctest --test-dir build --output-on-failure --verbose
+      - name: Paket schnueren
+        run: |
+          mkdir dist
+          ditto -c -k --keepParent build/CLapi.clap dist/CLapi.clap.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CLapi-0.1-macOS
+          path: dist/*
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Fenster-Bild
+          path: build/fenster.png
+          if-no-files-found: warn
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --parallel
+      - run: ctest --test-dir build --output-on-failure

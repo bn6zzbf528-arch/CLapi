@@ -1,0 +1,114 @@
+// CLapi - oeffnet das echte Fenster auf dem Mac, prueft den Weg
+// Oberflaeche -> Plugin -> Noten und speichert ein Bild davon.
+#import <Cocoa/Cocoa.h>
+#import <WebKit/WebKit.h>
+
+#include <cmath>
+#include <functional>
+
+#include "mini_host.h"
+
+static int failures = 0;
+#define CHECK(c, what) do { if (!(c)) { ++failures; std::printf("FEHLER Zeile %d: %s\n", __LINE__, what); } else std::printf("ok  %s\n", what); } while (0)
+
+static bool Wait(double seconds, const std::function<bool()>& done) {
+  NSDate* end = [NSDate dateWithTimeIntervalSinceNow:seconds];
+  while (!done() && [end timeIntervalSinceNow] > 0)
+    [[NSRunLoop mainRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:.02]];
+  return done();
+}
+static WKWebView* FindWeb(NSView* v) {
+  if ([v isKindOfClass:[WKWebView class]]) return (WKWebView*)v;
+  for (NSView* c in v.subviews) if (WKWebView* w = FindWeb(c)) return w;
+  return nil;
+}
+static NSString* Js(WKWebView* web, NSString* code) {
+  __block NSString* out = nil;
+  __block bool done = false;
+  [web evaluateJavaScript:code completionHandler:^(id r, NSError* e) { out = e ? e.description : [NSString stringWithFormat:@"%@", r]; done = true; }];
+  Wait(10, [&] { return done; });
+  return out ?: @"(keine Antwort)";
+}
+static int Notes(MiniHost& h, double from, double beats) {
+  int on = 0;
+  for (double b = from; b < from + beats; b += 512 / 48000.0 * 2) {
+    h.Process(b, true, 120, 512);
+    for (auto& e : h.out) on += reinterpret_cast<const clap_event_header_t*>(e.data())->type == CLAP_EVENT_NOTE_ON;
+  }
+  return on;
+}
+
+int main(int argc, char** argv) {
+  @autoreleasepool {
+    if (argc < 2) return 2;
+    [NSApplication sharedApplication];
+    [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
+    MiniHost h;
+    if (!h.Load(argv[1])) return 1;
+    h.plugin->activate(h.plugin, 48000, 32, 4096);
+    h.plugin->start_processing(h.plugin);
+    auto* gui = h.Ext<clap_plugin_gui_t>(CLAP_EXT_GUI);
+    CHECK(gui && gui->is_api_supported(h.plugin, CLAP_WINDOW_API_COCOA, false), "Fenster wird angeboten");
+    if (!gui) return 1;
+
+    uint32_t w = 0, hh = 0;
+    CHECK(gui->create(h.plugin, CLAP_WINDOW_API_COCOA, false), "Fenster erzeugt");
+    gui->get_size(h.plugin, &w, &hh);
+    NSWindow* win = [[NSWindow alloc] initWithContentRect:NSMakeRect(50, 50, w, hh) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
+    clap_window_t cw{};
+    cw.api = CLAP_WINDOW_API_COCOA;
+    cw.cocoa = (__bridge void*)win.contentView;
+    CHECK(gui->set_parent(h.plugin, &cw), "in die Flaeche der DAW gesetzt");
+    gui->show(h.plugin);
+    [win orderFrontRegardless];
+    WKWebView* web = FindWeb(win.contentView);
+    CHECK(web != nil, "WebView da");
+
+    CHECK(Wait(40, [&] { return h.Save().size() > 5000; }), "Oberflaeche hat ihre Partitur geschickt");
+    std::printf("    Safari-Kern: %s\n", Js(web, @"navigator.userAgent").UTF8String);
+    CHECK(!h.dirty, "Oeffnen allein gilt nicht als Aenderung");
+    CHECK(Notes(h, 0, 16) == 14, "Beispielprojekt spielt 14 Noten");
+
+    h.Process(130.5 / 4, true, 120, 512);
+    CHECK(Wait(5, [&] { return Js(web, @"[S.view.start,T.mode].join()").UTF8String == std::string("128,1"); }), "Anzeige folgt der Position");
+    __block bool shot = false;
+    [web takeSnapshotWithConfiguration:nil completionHandler:^(NSImage* img, NSError* e) {
+      if (img && argc > 2) {
+        NSBitmapImageRep* rep = [NSBitmapImageRep imageRepWithData:img.TIFFRepresentation];
+        [[rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:[NSString stringWithUTF8String:argv[2]] atomically:YES];
+      }
+      if (e) std::printf("    Bild: %s\n", e.description.UTF8String);
+      shot = img != nil;
+    }];
+    CHECK(Wait(10, [&] { return shot; }), "Bild gespeichert");
+
+    Js(web, @"S.layers[0].name='M\u00fcller \"x\"';S.amp.objs.length=1;changed();buildLayers();'ok'");
+    CHECK(Wait(5, [&] { return h.dirty; }), "Aenderung wird dem Projekt gemeldet");
+    Wait(.3, [] { return false; });
+    CHECK(Notes(h, 0, 16) == 1, "geaenderte Partitur spielt 1 Note");
+    const std::string saved = h.Save();
+
+    gui->destroy(h.plugin);
+    CHECK(FindWeb(win.contentView) == nil, "Fenster aufgeraeumt");
+    CHECK(Notes(h, 0, 16) == 1, "spielt ohne Fenster weiter");
+    gui->create(h.plugin, CLAP_WINDOW_API_COCOA, false);
+    gui->set_parent(h.plugin, &cw);
+    gui->set_size(h.plugin, 900, 700);
+    web = FindWeb(win.contentView);
+    CHECK(Wait(20, [&] { return Js(web, @"typeof S==='undefined'?'':S.layers[0].name").UTF8String == std::string("M\u00fcller \"x\""); }), "Zustand nach erneutem Oeffnen wieder da");
+    Wait(.5, [] { return false; });
+    CHECK(h.Save() == saved, "erneutes Oeffnen veraendert nichts");
+
+    Js(web, @"document.querySelector('#play').click()");
+    h.Process(0, false, 120, 512);
+    int on = 0;
+    CHECK(Wait(5, [&] { h.Process(0, false, 120, 512); for (auto& e : h.out) on += reinterpret_cast<const clap_event_header_t*>(e.data())->type == CLAP_EVENT_NOTE_ON; return on > 0; }), "Vorhoeren bei stehender DAW");
+
+    gui->destroy(h.plugin);
+    h.plugin->stop_processing(h.plugin);
+    h.plugin->deactivate(h.plugin);
+    h.plugin->destroy(h.plugin);
+    std::printf(failures ? "%d Fehler\n" : "Alles in Ordnung\n", failures);
+    return failures ? 1 : 0;
+  }
+}
