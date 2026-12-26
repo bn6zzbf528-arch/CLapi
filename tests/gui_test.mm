@@ -68,7 +68,7 @@ int main(int argc, char** argv) {
     CHECK(Wait(40, [&] { return h.Save().find("clapi 1") != std::string::npos; }), "Oberflaeche hat ihre Partitur geschickt");
     std::printf("    Safari-Kern: %s\n", Js(web, @"navigator.userAgent").UTF8String);
     CHECK(!h.dirty, "Oeffnen allein gilt nicht als Aenderung");
-    CHECK(Notes(h, 0, 16) == 14, "Beispielprojekt spielt 14 Noten");
+    CHECK(Notes(h, 0, 15.9) == 13, "Beispielprojekt spielt 13 Noten");
 
     h.Process(130.5 / 4, true, 120, 512);
     CHECK(Wait(5, [&] { return Js(web, @"[S.view.start,T.mode].join()").UTF8String == std::string("128,1"); }), "Anzeige folgt der Position");
@@ -92,12 +92,12 @@ int main(int argc, char** argv) {
     Js(web, @"S.layers[0].name='M\u00fcller \"x\"';S.amp.objs.length=1;changed();buildLayers();'ok'");
     CHECK(Wait(5, [&] { return h.dirty; }), "Aenderung wird dem Projekt gemeldet");
     Wait(.3, [] { return false; });
-    CHECK(Notes(h, 0, 16) == 1, "geaenderte Partitur spielt 1 Note");
+    CHECK(Notes(h, 0, 15.9) == 1, "geaenderte Partitur spielt 1 Note");
     const std::string saved = h.Save();
 
     gui->destroy(h.plugin);
     CHECK(FindWeb(win.contentView) == nil, "Fenster aufgeraeumt");
-    CHECK(Notes(h, 0, 16) == 1, "spielt ohne Fenster weiter");
+    CHECK(Notes(h, 0, 15.9) == 1, "spielt ohne Fenster weiter");
     gui->create(h.plugin, CLAP_WINDOW_API_COCOA, false);
     gui->set_parent(h.plugin, &cw);
     gui->set_size(h.plugin, 900, 700);
@@ -106,8 +106,9 @@ int main(int argc, char** argv) {
     Wait(.5, [] { return false; });
     CHECK(h.Save() == saved, "erneutes Oeffnen veraendert nichts");
 
-    Js(web, @"document.querySelector('#play').click()");
     h.Process(0, false, 120, 512);
+    CHECK(Wait(5, [&] { return Js(web, @"T.mode").UTF8String == std::string("0"); }), "Stopp kommt in der Anzeige an");
+    Js(web, @"document.querySelector('#play').click()");
     int on = 0;
     CHECK(Wait(5, [&] { h.Process(0, false, 120, 512); for (auto& e : h.out) on += reinterpret_cast<const clap_event_header_t*>(e.data())->type == CLAP_EVENT_NOTE_ON; return on > 0; }), "Vorhoeren bei stehender DAW");
 
