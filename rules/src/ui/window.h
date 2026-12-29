@@ -18,6 +18,8 @@ class Window {
 // done wird nach jeder Bedienung gerufen, damit Aenderungen sofort zu Bitwig gehen.
 struct Done { void (*call)(void*); void* self; };
 std::unique_ptr<Window> CreateRulesWindow(Surface* surface, Done done, uint32_t width, uint32_t height);
+double WindowRoom();            // so hoch darf es auf dem Bildschirm werden, 0 = unbekannt
+double Now();                   // ms, dieselbe Uhr wie im Dokument
 const char* WindowApi();        // CLAP-Name der Fensterart, nullptr = hier gibt es keins
 
 }  // namespace rules

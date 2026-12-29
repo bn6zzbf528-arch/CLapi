@@ -9,7 +9,7 @@ import java.util.UUID;
 
 /** So meldet sich die Extension bei Bitwig an: Settings - Controllers - Add - Rules. */
 public class RulesDefinition extends ControllerExtensionDefinition {
-  static final String VERSION = "0.1";
+  static final String VERSION = "0.2";
   private static final UUID ID = UUID.fromString("5b0c1c52-0d3e-4f0b-9b52-6a1f0c7e9a41");
 
   @Override public String getName() { return "Rules"; }

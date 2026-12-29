@@ -7,8 +7,9 @@
 
 namespace rules {
 
-int ChangeVelocity(int vel, int amount, const Options& o) {
-  const double v = o.velocity == 0 ? vel * (1 + amount / 100.0) : vel + amount * 1.27;
+int ChangeVelocity(int vel, const Rule& r, const Options& o) {
+  if (!r.amount) return vel;
+  const double v = r.relative ? vel * (1 + r.amount / 100.0) : vel + r.amount;
   return std::min(127, std::max(std::max(1, o.lowest), static_cast<int>(std::lround(v))));
 }
 
@@ -37,7 +38,7 @@ Result Run(const Pattern& p, const Options& o) {
         if (!countable) continue;
         c.touched.push_back(r.id);
         const bool leaves = r.act == Rule::Act::kMute || (r.target >= 0 && r.target != pad);
-        const int v = ChangeVelocity(c.own.vel, r.amount, o);
+        const int v = ChangeVelocity(c.own.vel, r, o);
         if (!leaves) {
           c.own.vel = v;
           if (o.changed == 1) taken[i] = 1;
@@ -105,8 +106,8 @@ std::string Write(const Pattern& p) {
       s += b;
     }
     for (const Rule& r : p.rules[l]) {
-      std::snprintf(b, sizeof(b), "rule %d %d %d %d %d %d %d %d %d %d\n", l, r.id, r.steps ? 1 : 0, r.every, r.start,
-                    r.act == Rule::Act::kMute ? 1 : 0, r.amount, r.target, r.off ? 1 : 0, r.mute ? 1 : 0);
+      std::snprintf(b, sizeof(b), "rule %d %d %d %d %d %d %d %d %d %d %d\n", l, r.id, r.steps ? 1 : 0, r.every, r.start,
+                    r.act == Rule::Act::kMute ? 1 : 0, r.amount, r.target, r.off ? 1 : 0, r.mute ? 1 : 0, r.relative ? 1 : 0);
       s += b;
     }
   }
@@ -130,6 +131,8 @@ bool ReadLine(Pattern* p, const std::string& line) {
     int steps, act, off, mute;
     if (!(in >> r.id >> steps >> r.every >> r.start >> act >> r.amount >> r.target >> off >> mute)) return false;
     if (p->rules[l].size() >= static_cast<size_t>(kMaxRules)) return false;
+    int relative = 0;
+    if (in >> relative) r.relative = relative != 0;
     r.steps = steps != 0;
     r.every = std::min(16, std::max(1, r.every));
     r.start = std::min(r.every, std::max(1, r.start));

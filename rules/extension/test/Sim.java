@@ -184,6 +184,7 @@ public class Sim {
       case "move": { clips.put(Integer.parseInt(a[2]), clips.remove(Integer.parseInt(a[1]))); break; }
       case "late": lateLength = Integer.parseInt(a[1]); break;
       case "meter": put("host.createTransport.timeSignature.numerator", Integer.parseInt(a[1])); put("host.createTransport.timeSignature.denominator", Integer.parseInt(a[2])); break;
+      case "tempo": put("host.createTransport.tempo.value", Double.parseDouble(a[1])); break;
       case "play": put("host.createTransport.isPlaying", !a[1].equals("-1")); put(CLIP + ".playingStep", Integer.parseInt(a[1])); break;
       case "opt": put("set:" + line.substring(4, line.lastIndexOf('=')), value(line.substring(line.lastIndexOf('=') + 1))); break;
       case "dump": {
@@ -210,7 +211,7 @@ public class Sim {
         e.init();
         started = true;
         put(TRACK + ".name", "Drums"); put(TRACK + ".exists", true); put(TRACK + ".position", 2);
-        put(DEV + ".exists", true); put(DEV + ".hasDrumPads", true);
+        put(DEV + ".exists", true); put(DEV + ".hasDrumPads", true); put("host.createTransport.tempo.value", 120.0);
         put("host.createTransport.timeSignature.numerator", 4); put("host.createTransport.timeSignature.denominator", 4);
         for (Node n : new ArrayList<>(nodes.values())) if (n.path.startsWith("set:")) n.tell();
         System.out.println("READY");

@@ -1,4 +1,4 @@
-Rules 0.1 fuer Bitwig Studio auf dem Mac
+Rules 0.2 fuer Bitwig Studio auf dem Mac
 
 1. Rules.clap        nach  /Library/Audio/Plug-Ins/CLAP
    (oder nur fuer dich nach  ~/Library/Audio/Plug-Ins/CLAP)

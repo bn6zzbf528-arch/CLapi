@@ -19,6 +19,7 @@ class Canvas {
   virtual void Stroke(const Rect& r, double radius, double width, const Color& c) = 0;
   virtual void Line(double x1, double y1, double x2, double y2, double width, const Color& c) = 0;
   virtual void Circle(double x, double y, double radius, const Color& c) = 0;
+  virtual void Arc(double x, double y, double radius, double from_deg, double to_deg, double width, const Color& c) = 0;   // 0 = rechts, im Uhrzeigersinn
   virtual void Text(double x, double baseline, const std::string& utf8, double size, double spacing, const Color& c, Align a) = 0;  // immer in Grossbuchstaben
 };
 

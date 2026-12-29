@@ -55,13 +55,22 @@ int main(int argc, char** argv) {
     NSView* v = win.contentView.subviews.firstObject;
     CHECK(v && v.isFlipped, "Zeichenflaeche da");
 
-    const double x = 124 + 524.0 / 32 * 3.5, y = 64 + 14 * 17 + 8;
+    const double x = 124 + 524.0 / 32 * 3.5, y = 44 + 14 * 17 + 8;
     Mouse(v, NSEventTypeMouseMoved, x, y, 0);
     Mouse(v, NSEventTypeLeftMouseDown, x, y, 1);
     Mouse(v, NSEventTypeLeftMouseUp, x, y, 1);
     CHECK(Has("note 1 3 89 "), "Klick setzt eine Note");
     CHECK(h.dirty, "Aenderung wird dem Projekt gemeldet");
-    Wait(.6, [] { return false; });
+    // eine Regel dazu, am ersten Knopf ziehen und auf ihr stehen bleiben
+    auto click = [&](double px, double py) { Mouse(v, NSEventTypeMouseMoved, px, py, 0); Mouse(v, NSEventTypeLeftMouseDown, px, py, 1); Mouse(v, NSEventTypeLeftMouseUp, px, py, 1); };
+    click(60, 44 + 9 * 17 + 8);
+    click(100, 368);
+    Mouse(v, NSEventTypeLeftMouseDown, 177, 368, 1);
+    Mouse(v, NSEventTypeLeftMouseDragged, 177, 344, 1);
+    Mouse(v, NSEventTypeLeftMouseUp, 177, 344, 1);
+    CHECK(Has("rule 6 1 0 5 1 0 0 -1 0 0 0"), "Regel angelegt und am Knopf gedreht");
+    Wait(.8, [] { return false; });
+    CHECK(v.subviews.count == 2 && !v.subviews[0].hidden, "Positionsbalken laeuft als eigene Flaeche");
 
     NSBitmapImageRep* rep = [v bitmapImageRepForCachingDisplayInRect:v.bounds];
     [v cacheDisplayInRect:v.bounds toBitmapImageRep:rep];
@@ -70,9 +79,9 @@ int main(int argc, char** argv) {
     std::printf("    %ld Farben, %ld x %ld\n", static_cast<long>(colors), static_cast<long>(rep.pixelsWide), static_cast<long>(rep.pixelsHigh));
     CHECK(colors > 100, "gezeichnet");
 
-    uint32_t nw = 1360, nh = 900;
+    uint32_t nw = 1360, nh = 1600;
     gui->adjust_size(h.plugin, &nw, &nh);
-    CHECK(nw == 1360 && nh == 836, "Seitenverhaeltnis bleibt");
+    CHECK(nw == 1360 && nh == 1476, "Seitenverhaeltnis bleibt");
     gui->set_size(h.plugin, nw, nh);
     CHECK(v.frame.size.width == 1360, "Fenster vergroessert");
     gui->destroy(h.plugin);

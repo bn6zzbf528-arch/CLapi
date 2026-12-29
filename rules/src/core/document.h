@@ -26,13 +26,14 @@ class Document {
 
   // --- Zustand fuer die Anzeige ---
   Where where() const;
-  const Pattern& pattern() const { return pattern_; }
-  const Result& result() const { return result_; }
+  // Solange etwas nur gezeigt wird (Laenge oder Move beim Ziehen), sehen alle die Vorschau.
+  const Pattern& pattern() const { return preview_ ? shown_ : pattern_; }
+  const Result& result() const { return preview_ ? shown_result_ : result_; }
   const std::array<Pad, kPads>& pads() const { return pads_; }
   const Options& options() const { return options_; }
   int Look(const std::string& key, int fallback) const;
   void Remember(const std::string& key, int value) { settings_[key] = value; }   // wird mitgespeichert
-  int playing() const { return playing_; }
+  double PlayPosition(double now_ms) const;       // in Schritten, fliessend; -1 = steht
   int meter_num() const { return num_; }
   int meter_den() const { return den_; }
   int BarSteps() const { return std::max(1, num_ * 16 / std::max(1, den_)); }
@@ -48,7 +49,11 @@ class Document {
   void EndEdit();
   void SetNote(int pad, int step, int vel);       // 0 loescht
   void SetSteps(int steps);
-  void AddRule(int pad, Rule r);
+  void PreviewSteps(int steps);                   // nur zeigen, Bitwig erfaehrt nichts
+  void PreviewRule(int pad, const Rule& r);
+  void EndPreview() { if (preview_) { preview_ = false; Touch(); } }
+  int AddRule(int pad, Rule r);                   // Nummer der neuen Regel oder 0
+  void OrderRule(int pad, int id, int to);
   void ChangeRule(int pad, const Rule& r);
   void RemoveRule(int pad, int id);
   void ApplyRule(int pad, int id);
@@ -86,7 +91,10 @@ class Document {
   Options options_;
   Pattern pattern_, before_, original_;
   int orig_steps_ = 0;                            // >0: Laenge wird gerade verstellt, original_ gilt
-  bool editing_ = false;
+  bool editing_ = false, preview_ = false;
+  Pattern shown_;
+  Result shown_result_;
+  double phase_ = 0, phase_at_ = 0, bpm_ = 120;   // geglaettete Abspielposition
   Result result_;
   std::map<int, Pattern> clips_;                  // je Szene; der offene steht in pattern_
   std::vector<Pattern> undo_;

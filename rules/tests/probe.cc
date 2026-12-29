@@ -42,7 +42,7 @@ int main() {
         else if (c == "save") { saved = doc.Save(); std::cout << "SAVED " << saved.size() << std::endl; }
         else if (c == "load") { std::cout << "LOADED " << doc.Load(saved) << std::endl; }
         else if (c == "state") {
-          std::cout << "STATE " << static_cast<int>(doc.where()) << " " << doc.pattern().steps << " " << doc.meter_num() << "/" << doc.meter_den() << " " << doc.playing() << " |";
+          std::cout << "STATE " << static_cast<int>(doc.where()) << " " << doc.pattern().steps << " " << doc.meter_num() << "/" << doc.meter_den() << " " << static_cast<int>(doc.PlayPosition(Now())) << " |";
           for (auto& p : doc.pads()) std::cout << (p.exists ? p.label : "-") << "|";
           std::cout << std::endl;
         } else if (c == "out" || c == "base") {

@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <cmath>
 #include <string>
 
 #include "check.h"
@@ -10,7 +12,7 @@ static std::string Row(const Result& r, int pad, int n) {
   for (int i = 0; i < n; ++i) { const Cell& c = r.lane[pad][i]; s += c.out.vel ? (c.heard >= 0 ? 'G' : 'x') : c.ghost ? 'o' : '.'; }
   return s;
 }
-static Rule Make(int id, bool steps, int every, int start, int amount, int target = -1) { Rule r; r.id = id; r.steps = steps; r.every = every; r.start = start; r.amount = amount; r.target = target; return r; }
+static Rule Make(int id, bool steps, int every, int start, int amount, int target = -1) { Rule r; r.id = id; r.steps = steps; r.every = every; r.start = start; r.amount = amount; r.relative = true; r.target = target; return r; }
 
 int main() {
   Options o;
@@ -29,9 +31,10 @@ int main() {
   o.seat = 1; CHECK(Run(p, o).lane[10][13].out.vel == 85, "Option: Gast gewinnt");
   o.seat = 0;
 
-  CHECK(ChangeVelocity(100, 50, o) == 127 && ChangeVelocity(20, 50, o) == 30 && ChangeVelocity(20, -100, o) == 1, "relativ, an den Grenzen gekappt, nie 0");
-  o.velocity = 1; CHECK(ChangeVelocity(20, 50, o) == 84 && ChangeVelocity(100, 50, o) == 127 && ChangeVelocity(100, -20, o) == 75, "absolut: derselbe Betrag fuer alle");
-  o.velocity = 0; o.lowest = 10; CHECK(ChangeVelocity(20, -90, o) == 10, "tiefste Velocity einstellbar"); o.lowest = 1;
+  auto by = [&](int vel, int amount, bool relative) { Rule x; x.amount = amount; x.relative = relative; return ChangeVelocity(vel, x, o); };
+  CHECK(by(100, 50, true) == 127 && by(20, 50, true) == 30 && by(20, -100, true) == 1, "relativ, an den Grenzen gekappt, nie 0");
+  CHECK(by(20, 50, false) == 70 && by(100, 50, false) == 127 && by(100, -20, false) == 80, "absolut: derselbe Betrag fuer alle");
+  o.lowest = 10; CHECK(by(20, -90, true) == 10 && by(5, 0, true) == 5, "tiefste Velocity einstellbar"); o.lowest = 1;
 
   // Festschreiben aendert in der eigenen Lane nichts am Klang
   for (int id = 1; id <= 3; ++id) {
@@ -50,15 +53,26 @@ int main() {
   { Pattern q; std::string text = Write(p), line; size_t a = 0, e; while ((e = text.find('\n', a)) != std::string::npos) { ReadLine(&q, text.substr(a, e - a)); a = e + 1; } CHECK(Write(q) == text, "Schreiben und Lesen heben sich auf"); }
 
   std::array<Pad, kPads> pads;
-  const char* names[kPads] = {"Kick.wav", "Rimshot", "Snare Tight", "Clap", "Closed Hihat Short", "\xc3\x9c" "berlanger Klangname", "", "Ride_Cymbal", "Tom", "Tom", "Tom", "Tom", "Supercalifragilistic", "A", "B", "C"};
+  const char* names[kPads] = {"Kick.wav", "Rimshot", "Snare Tight", "Clap", "Closed Hihat Short", ("\xc3\x9c" "berlanger Klangname"), "", "Ride_Cymbal", "Tom", "Tom", "Tom", "Tom", "Supercalifragilistic", "A", "B", "C"};
   for (int i = 0; i < kPads; ++i) { pads[i].name = names[i]; pads[i].exists = names[i][0] != 0; }
   const auto s = ShortNames(pads, 11);
   CHECK(s[0] == "Kick" && s[2] == "Snare Tight" && s[4] == "Cl HH Short" && s[5] == "\xc3\x9c" "berlanger" && s[6].empty() && s[7] == "Ride Cymbal" && s[12] == "Supercalifr", "Namen kuerzen");
 
   Document d;
   CHECK(!d.Load("Unsinn") && !d.Load("rules 1\nclip 0 32\n"), "Kaputtes wird abgelehnt");
-  CHECK(d.Load("rules 1\nset lightHue 200\nclip 3 26\nnote 0 0 100 2500 0\nrule 0 4 0 3 1 0 -20 -1 0 0\nend\n"), "Gueltiges geladen");
-  CHECK(d.Save() == "rules 1\nset lightHue 200\nclip 3 26\nnote 0 0 100 2500 0\nrule 0 4 0 3 1 0 -20 -1 0 0\nend\n", "und unveraendert gespeichert");
+  CHECK(d.Load("rules 1\nset lightHue 200\nclip 3 26\nnote 0 0 100 2500 0\nrule 0 4 0 3 1 0 -20 -1 0 0 1\nend\n"), "Gueltiges geladen");
+  CHECK(d.Save() == "rules 1\nset lightHue 200\nclip 3 26\nnote 0 0 100 2500 0\nrule 0 4 0 3 1 0 -20 -1 0 0 1\nend\n", "und unveraendert gespeichert");
+  Document clip;
+  double t = 0;
+  auto say = [&](const char* l) { clip.Receive(l, t); };
+  say("H 1 x"); say("C 1 1 0 a"); say("L 1 8.0"); say("N 1 6 0 80 0.25"); say("E 1");
+  clip.BeginEdit(); clip.PreviewSteps(26);
+  CHECK(clip.LengthText() == "13/8" && clip.TakeOutgoing().empty(), "Laenge ziehen: gezeigt, aber nichts gesendet");
+  clip.EndPreview(); clip.SetSteps(26); clip.EndEdit();
+  CHECK(clip.TakeOutgoing() == std::vector<std::string>{"L 1 6.5"}, "beim Loslassen genau einmal gesendet");
+  say("B 120"); double worst = 0;                       // 125 ms je Schritt, Meldungen bis zu 30 ms zu spaet
+  for (int s = 0; s < 80; ++s) for (int k = 0; k < 5; ++k) { t = s * 125 + k * 25; if (k == (s * 7 % 3 ? 1 : 0)) say(("X " + std::to_string(s % 26)).c_str()); if (s > 30) { double e = clip.PlayPosition(t) - std::fmod(s + k / 5.0, 26); e -= 26 * std::round(e / 26); worst = std::max(worst, std::fabs(e)); } }
+  CHECK(worst < .25, "Abspielposition laeuft fluessig trotz ungenauer Meldungen");
   for (const char* junk : {"", "N", "N x y z", "P 99 1 x", "P -1 1 x", "C", "S", "M 0 0", "O", "E 5", "N 0 0 0 1", "L 1"}) d.Receive(junk, 0);
   CHECK(d.where() == Document::Where::kOffline && d.BarSteps() == 16, "Unsinn auf der Leitung schadet nicht");
   return DONE();

@@ -113,7 +113,21 @@ void Document::Receive(const std::string& line, double now) {
       if (in >> n >> d && n > 0 && d > 0) { num_ = n; den_ = d; Touch(); }
       return;
     }
-    case 'X': { int s = -1; in >> s; if (s != playing_) { playing_ = s; Touch(); } return; }
+    case 'B': { double b = 0; if (in >> b && b > 1) { phase_ = PlayPosition(now); phase_at_ = now; bpm_ = b; } return; }
+    case 'X': {
+      // Bitwig meldet nur ganze Schritte, und die mal frueher, mal spaeter. Dazwischen
+      // laeuft die Position im Tempo weiter und wird sanft nachgezogen.
+      int s = -1;
+      in >> s;
+      const double n = std::max(1, pattern_.steps), seen = s + .1;
+      double off = seen - PlayPosition(now);
+      off -= n * std::round(off / n);
+      const bool jump = playing_ < 0 || std::fabs(off) > 1.5;
+      phase_ = jump ? seen : seen - off + off * .12;
+      phase_at_ = now;
+      playing_ = s;
+      return;
+    }
     case 'O': {
       std::string key;
       int v = 0;
@@ -121,16 +135,17 @@ void Document::Receive(const std::string& line, double now) {
       settings_[key] = v;
       Options& o = options_;
       const Options old = o;
-      if (key == "velocity") o.velocity = v; else if (key == "lowest") o.lowest = v; else if (key == "seat") o.seat = v;
+      if (key == "lowest") o.lowest = v; else if (key == "seat") o.seat = v;
       else if (key == "apply") o.apply = v; else if (key == "settled") o.settled = v; else if (key == "changed") o.changed = v;
       else if (key == "targets") o.targets = v; else if (key == "grow") o.grow = v;
-      if (old.velocity != o.velocity || old.lowest != o.lowest || old.seat != o.seat || old.settled != o.settled || old.changed != o.changed) Refresh();
+      if (old.lowest != o.lowest || old.seat != o.seat || old.settled != o.settled || old.changed != o.changed) Refresh();
       Touch();
       return;
     }
     case 'W':                                               // gleich kommt ein anderer Clip: bis dahin nichts mehr glauben
       if (clip_ && !foreign_ && !loading_) clips_[scene_] = pattern_;
       loading_ = true;
+      preview_ = false;
       gen_ = -1;
       return;
     case 'C': {                                             // ein anderer Clip: ab hier folgt sein ganzer Inhalt
@@ -141,7 +156,7 @@ void Document::Receive(const std::string& line, double now) {
       clip_ = there != 0;
       scene_ = scene;
       loading_ = true;
-      editing_ = false;
+      editing_ = preview_ = false;
       orig_steps_ = 0;
       undo_.clear();
       for (auto& l : grid_) l.fill(Slot());
@@ -240,6 +255,7 @@ void Document::AdoptNote(int pad, int step, const Note& n) {
 }
 
 void Document::Refresh() {
+  preview_ = false;
   result_ = Run(pattern_, options_);
   Touch();
   if (!clip_ || foreign_ || loading_ || !online_) return;
@@ -321,9 +337,9 @@ int Document::Look(const std::string& key, int fallback) const {
 }
 
 std::string Document::LengthText() const {
-  const int bar = BarSteps();
-  if (pattern_.steps % bar == 0) return std::to_string(pattern_.steps / bar) + (pattern_.steps == bar ? " bar" : " bars");
-  return std::to_string(pattern_.steps / 2) + "/8";
+  const int bar = BarSteps(), steps = pattern().steps;
+  if (steps % bar == 0) return std::to_string(steps / bar) + (steps == bar ? " bar" : " bars");
+  return std::to_string(steps / 2) + "/8";
 }
 
 void Document::Names() {
@@ -379,11 +395,45 @@ void Document::SetSteps(int steps) {
   SendLength();
   Refresh();
 }
-void Document::AddRule(int pad, Rule r) {
-  if (loading_ || pattern_.rules[pad].size() >= static_cast<size_t>(kMaxRules)) return;
+void Document::PreviewSteps(int steps) {
+  if (loading_ || where() != Where::kReady) return;
+  if (preview_ && shown_.steps == steps) return;
+  shown_ = pattern_;
+  Resize(&shown_, orig_steps_ ? original_ : pattern_, steps, options_);
+  shown_result_ = Run(shown_, options_);
+  preview_ = true;
+  Touch();
+}
+void Document::PreviewRule(int pad, const Rule& r) {
+  if (loading_ || where() != Where::kReady) return;
+  shown_ = pattern_;
+  for (auto& x : shown_.rules[pad]) if (x.id == r.id) x = r;
+  shown_result_ = Run(shown_, options_);
+  preview_ = true;
+  Touch();
+}
+int Document::AddRule(int pad, Rule r) {
+  if (loading_ || where() != Where::kReady || pattern_.rules[pad].size() >= static_cast<size_t>(kMaxRules)) return 0;
   r.id = next_id_++;
   pattern_.rules[pad].push_back(r);
   Changed();
+  return r.id;
+}
+void Document::OrderRule(int pad, int id, int to) {
+  if (loading_) return;
+  auto& l = pattern_.rules[pad];
+  const auto it = std::find_if(l.begin(), l.end(), [id](const Rule& r) { return r.id == id; });
+  to = std::min(static_cast<int>(l.size()) - 1, std::max(0, to));
+  if (it == l.end() || it - l.begin() == to) return;
+  const Rule r = *it;
+  l.erase(it);
+  l.insert(l.begin() + to, r);
+  Changed();
+}
+double Document::PlayPosition(double now) const {
+  if (playing_ < 0) return -1;
+  const double n = std::max(1, pattern_.steps), p = std::fmod(phase_ + std::min(2.0, (now - phase_at_) * bpm_ / 15000), n);
+  return p < 0 ? p + n : p;
 }
 void Document::ChangeRule(int pad, const Rule& r) { if (loading_) return; for (auto& x : pattern_.rules[pad]) if (x.id == r.id) x = r; Changed(); }
 void Document::RemoveRule(int pad, int id) {

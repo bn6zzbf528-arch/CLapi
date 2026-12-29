@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 set(CMAKE_OSX_ARCHITECTURES "x86_64;arm64" CACHE STRING "")
 set(CMAKE_OSX_DEPLOYMENT_TARGET "10.15" CACHE STRING "")
-project(Rules VERSION 0.1.0 LANGUAGES C CXX)
+project(Rules VERSION 0.2.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
@@ -30,7 +30,7 @@ if(APPLE)
   set(CMAKE_OBJCXX_STANDARD 17)
   target_sources(rules PRIVATE src/ui/window_mac.mm)
   set_source_files_properties(src/ui/window_mac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc;-std=c++17")
-  target_link_libraries(rules PRIVATE "-framework Cocoa" "-framework CoreText")
+  target_link_libraries(rules PRIVATE "-framework Cocoa" "-framework CoreText" "-framework QuartzCore")
   set_target_properties(rules PROPERTIES BUNDLE TRUE BUNDLE_EXTENSION clap OUTPUT_NAME Rules
     MACOSX_BUNDLE_GUI_IDENTIFIER io.github.bn6zzbf528-arch.rules
     MACOSX_BUNDLE_BUNDLE_NAME Rules

@@ -5,6 +5,8 @@ Spielerische Regeln für Drum-Clips in Bitwig. Zwei Teile gehören zusammen:
 - **Rules.clap**: das Plugin. Oberfläche, Rechenkern und Gedächtnis (die Regeln liegen im Projekt).
 - **Rules.bwextension**: die Extension. Liest Pad-Namen, Taktart und den gewählten Launcher-Clip, schreibt Noten und Länge.
 
+Im Fenster: jede Lane hat bis zu fünf Regeln. Sie wirken von oben nach unten, jede zählt, was die vorige übrig lässt. Weiß gehört dem Pattern, Honiggelb sind Gäste aus einer anderen Lane.
+
 ```
 src/core   Regeln (pattern) und Abgleich mit dem Clip (document), ohne Bitwig testbar
 src/link   die Leitung zur Extension

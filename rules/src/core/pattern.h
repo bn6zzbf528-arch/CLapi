@@ -24,7 +24,8 @@ struct Rule {
   bool steps = false;             // zaehlt Schritte statt Noten
   int every = 3, start = 1;
   Act act = Act::kVelocity;
-  int amount = 0;                 // -100..100 Prozent
+  int amount = 0;                 // -100..100: Prozent (relativ) oder Velocity-Schritte (absolut)
+  bool relative = false;
   int target = -1;                // Pad, zu dem verschoben wird; -1 = bleibt
   bool off = false;               // Bypass
   bool mute = false;              // Gaeste bleiben stumm und gehen nicht zurueck
@@ -32,7 +33,6 @@ struct Rule {
 
 // Zum Ausprobieren in Bitwig einstellbar. 0 ist immer das zuerst Verabredete.
 struct Options {
-  int velocity = 0;               // 0 relativ (Prozent vom Wert), 1 absolut (gleicher Betrag fuer alle)
   int lowest = 1;
   int seat = 0;                   // besetzter Platz: 0 lauter gewinnt, 1 Gast, 2 eigene
   int apply = 0;                  // 0 mit den Regeln darueber, 1 allein
@@ -64,7 +64,7 @@ struct Cell {
 
 struct Result { std::array<std::vector<Cell>, kPads> lane; };
 
-int ChangeVelocity(int vel, int amount, const Options& o);
+int ChangeVelocity(int vel, const Rule& r, const Options& o);
 Result Run(const Pattern& p, const Options& o);
 // Schreibt eine Regel fest (je nach Option mit denen darueber); sie verschwindet danach.
 void Apply(Pattern* p, int pad, int rule_id, const Options& o);

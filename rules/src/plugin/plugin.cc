@@ -20,9 +20,13 @@
 namespace rules {
 namespace {
 
-constexpr double kStartScale = 1.3, kMinScale = .8, kMaxScale = 4;
+constexpr double kStartScale = 1.2, kMinScale = .7, kMaxScale = 4;
+
+}  // namespace
 
 double Now() { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+
+namespace {
 
 class Plugin {
  public:
@@ -120,6 +124,12 @@ bool GuiPreferred(const clap_plugin_t*, const char** api, bool* floating) { *api
 bool GuiCreate(const clap_plugin_t* p, const char* api, bool floating) {
   if (!GuiSupported(p, api, floating)) return false;
   Plugin* self = Self(p);
+  if (const double room = WindowRoom()) {        // nie groesser als der Bildschirm
+    uint32_t w = self->width, h = std::min(self->height, static_cast<uint32_t>(std::max(300.0, room)));
+    self->Fit(&w, &h);
+    self->width = w;
+    self->height = h;
+  }
   self->window = CreateRulesWindow(&self->surface, {[](void* x) { static_cast<Plugin*>(x)->Pump(); }, self}, self->width, self->height);
   return self->window != nullptr;
 }

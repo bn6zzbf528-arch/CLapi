@@ -54,7 +54,7 @@ check('von Hand gemalt: im Grundstoff', (2, 4, 110) in notes(plug.ask('base', 'D
 check('von Hand geloescht: aus dem Grundstoff', (0, 8, 120) not in notes(plug.ask('base', 'DUMP')))
 plug.send('undo'); settle(); check('UNDO holt sie zurueck', (0, 8, 120) in notes(sim.ask('dump 0', 'DUMP'))); same('Clip folgt dem UNDO')
 
-plug.send('rule 6 0 5 4 20 10'); settle()
+plug.send('rule 6 0 5 4 14 10'); settle()
 b = notes(sim.ask('dump 0', 'DUMP')); check('Regel: sechs Gaeste in der Open Hat', [x for x in b if x[0] == 10], [(10, i, 85) for i in (3, 8, 13, 18, 23, 28)]); same('Clip = was klingt')
 check('Grundstoff unveraendert', len([x for x in notes(plug.ask('base', 'DUMP')) if x[0] == 6]), 32)
 sim.send('note 6 1 0 0'); settle(); same('Hand und Regel zusammen: Zaehlung verschiebt sich')

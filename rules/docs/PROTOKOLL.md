@@ -11,6 +11,7 @@ Textzeilen (UTF-8, Ende mit Zeilenumbruch) über 127.0.0.1, Anschluss 48753 bis 
 | `T drums name` | gewählte Spur, 1 = hat eine Drum Machine |
 | `P pad da name` | Pad 0 (unten) bis 15 |
 | `M zähler nenner` | Taktart des Projekts |
+| `B tempo` | Schläge pro Minute |
 | `X schritt` | Abspielposition in Sechzehnteln, -1 = steht |
 | `O schlüssel wert` | Einstellung aus Bitwig, Auswahlen als Nummer ab 0 |
 | `W` | gleich kommt ein anderer Clip, bis dahin gelten keine Meldungen |

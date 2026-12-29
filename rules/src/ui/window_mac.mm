@@ -2,6 +2,7 @@
 // (Core Graphics), keine Web-Technik.
 #import <Cocoa/Cocoa.h>
 #import <CoreText/CoreText.h>
+#import <QuartzCore/QuartzCore.h>
 
 #include <clap/ext/gui.h>
 
@@ -67,6 +68,19 @@ class MacCanvas : public rules::Canvas {
     SetFill(c);
     CGContextFillEllipseInRect(c_, CGRectMake(x - radius, y - radius, 2 * radius, 2 * radius));
   }
+  void Arc(double x, double y, double radius, double from, double to, double width, const rules::Color& c) override {
+    SetStroke(c);
+    CGContextSetLineWidth(c_, width);
+    CGContextSetLineCap(c_, kCGLineCapButt);
+    CGContextBeginPath(c_);
+    // Winkel als kurze Sehnen: so ist die Drehrichtung in der gespiegelten Ansicht eindeutig.
+    const int n = std::max(2, static_cast<int>(std::fabs(to - from) / 4));
+    for (int i = 0; i <= n; ++i) {
+      const double a = (from + (to - from) * i / n) * M_PI / 180, px = x + radius * std::cos(a), py = y + radius * std::sin(a);
+      if (i) CGContextAddLineToPoint(c_, px, py); else CGContextMoveToPoint(c_, px, py);
+    }
+    CGContextStrokePath(c_);
+  }
   void Text(double x, double baseline, const std::string& utf8, double size, double spacing, const rules::Color& c, Align a) override {
     NSString* s = [NSString stringWithUTF8String:utf8.c_str()];
     if (!s.length) return;
@@ -107,14 +121,25 @@ class MacCanvas : public rules::Canvas {
 
 }  // namespace
 
+static double NowMs() { return NSProcessInfo.processInfo.systemUptime * 1000; }
+
+// Der Positionsbalken liegt als eigene kleine Flaeche darueber. So kann er
+// fliessend laufen, ohne dass jedes Mal das ganze Fenster neu gezeichnet wird.
+@interface RulesPlayhead_0_2 : NSView
+@end
+@implementation RulesPlayhead_0_2
+- (NSView*)hitTest:(NSPoint)p { return nil; }
+@end
+
 // Klassennamen gelten auf dem Mac prozessweit, daher eindeutig mit Version.
-@interface RulesView_0_1 : NSView
+@interface RulesView_0_2 : NSView
 @property(nonatomic, assign) rules::Surface* surface;
 @property(nonatomic, assign) rules::Done done;
 @property(nonatomic, assign) unsigned shown;
+@property(nonatomic, strong) NSArray<NSView*>* bars;
 @end
 
-@implementation RulesView_0_1
+@implementation RulesView_0_2
 - (BOOL)isFlipped { return YES; }
 - (BOOL)isOpaque { return YES; }
 - (BOOL)acceptsFirstMouse:(NSEvent*)event { return YES; }
@@ -135,7 +160,27 @@ class MacCanvas : public rules::Canvas {
   CGContextRestoreGState(c);
 }
 - (void)refresh {
-  if (!self.surface || self.surface->revision() == self.shown) return;
+  if (!self.surface || self.hiddenOrHasHiddenAncestor) return;
+  self.surface->Animate(NowMs());
+  rules::Rect at[2];
+  double opacity = 0;
+  const int n = self.surface->Playhead(rules::Now(), at, &opacity);
+  if (!self.bars) {
+    self.bars = @[[RulesPlayhead_0_2 new], [RulesPlayhead_0_2 new]];
+    for (NSView* b in self.bars) { b.wantsLayer = YES; b.layer.backgroundColor = NSColor.whiteColor.CGColor; b.hidden = YES; [self addSubview:b]; }
+  }
+  const double k = self.scale;
+  [CATransaction begin];
+  [CATransaction setDisableActions:YES];
+  for (int i = 0; i < 2; ++i) {
+    NSView* b = self.bars[i];
+    b.hidden = i >= n;
+    if (i >= n) continue;
+    b.alphaValue = opacity;
+    b.frame = NSMakeRect(at[i].x * k, at[i].y * k, at[i].w * k, at[i].h * k);
+  }
+  [CATransaction commit];
+  if (self.surface->revision() == self.shown) return;
   self.shown = self.surface->revision();
   [self setNeedsDisplay:YES];
 }
@@ -144,6 +189,7 @@ class MacCanvas : public rules::Canvas {
   if (self.done.call) self.done.call(self.done.self);
   switch (self.surface->cursor()) {
     case rules::Surface::Cursor::kUpDown: [NSCursor.resizeUpDownCursor set]; break;
+    case rules::Surface::Cursor::kGrab: [(NSEvent.pressedMouseButtons ? NSCursor.closedHandCursor : NSCursor.openHandCursor) set]; break;
     case rules::Surface::Cursor::kHand: [NSCursor.pointingHandCursor set]; break;
     default: [NSCursor.arrowCursor set];
   }
@@ -169,12 +215,13 @@ namespace {
 class MacWindow : public Window {
  public:
   MacWindow(Surface* surface, Done done, uint32_t width, uint32_t height) {
-    view_ = [[RulesView_0_1 alloc] initWithFrame:NSMakeRect(0, 0, width, height)];
+    view_ = [[RulesView_0_2 alloc] initWithFrame:NSMakeRect(0, 0, width, height)];
+    view_.wantsLayer = YES;
     view_.surface = surface;
     view_.done = done;
     view_.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-    __weak RulesView_0_1* weak = view_;
-    timer_ = [NSTimer timerWithTimeInterval:1.0 / 60 repeats:YES block:^(NSTimer*) { [weak refresh]; }];
+    __weak RulesView_0_2* weak = view_;
+    timer_ = [NSTimer timerWithTimeInterval:1.0 / 120 repeats:YES block:^(NSTimer*) { [weak refresh]; }];
     [[NSRunLoop mainRunLoop] addTimer:timer_ forMode:NSRunLoopCommonModes];
   }
   ~MacWindow() override {
@@ -194,7 +241,7 @@ class MacWindow : public Window {
   void Show(bool visible) override { view_.hidden = !visible; }
 
  private:
-  RulesView_0_1* view_;
+  RulesView_0_2* view_;
   NSTimer* timer_;
 };
 
@@ -204,5 +251,9 @@ std::unique_ptr<Window> CreateRulesWindow(Surface* surface, Done done, uint32_t 
   return std::unique_ptr<Window>(new MacWindow(surface, done, width, height));
 }
 const char* WindowApi() { return CLAP_WINDOW_API_COCOA; }
+double WindowRoom() {
+  NSScreen* s = NSScreen.mainScreen;
+  return s ? s.visibleFrame.size.height - 60 : 0;            // Platz fuer die Titelleiste
+}
 
 }  // namespace rules

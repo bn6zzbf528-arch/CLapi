@@ -87,6 +87,7 @@ public class RulesExtension extends ControllerExtension {
 
     transport = host.createTransport();
     transport.isPlaying().markInterested();
+    transport.tempo().value().markInterested();
     meter = transport.timeSignature();
     meter.numerator().markInterested();
     meter.denominator().markInterested();
@@ -105,13 +106,13 @@ public class RulesExtension extends ControllerExtension {
 
   private void settings() {
     final Settings project = getHost().getDocumentState(), look = getHost().getPreferences();
-    choice(project, "velocity", "Velocity", "Change velocity", "Relative", "Absolute");
     number(project, "lowest", "Velocity", "Lowest velocity", 1, 30, 1, "", 1);
     choice(project, "seat", "Rules", "When two notes meet", "Louder wins", "Guest wins", "Own wins");
     choice(project, "apply", "Rules", "Apply", "With the rules above", "Only this rule");
     choice(project, "settled", "Rules", "Applied guests", "Count in the new lane", "Stay uncounted");
     choice(project, "changed", "Rules", "Notes a rule has changed", "Count for the next rule", "Are taken");
     choice(project, "targets", "Rules", "Move offers", "Pads with a sound", "All pads");
+    choice(project, "show", "Pattern", "Show pads", "All", "With a sound", "In use");
     choice(project, "grow", "Pattern", "When it gets longer", "Repeat", "Leave empty");
     project.getNumberSetting("First pad (36 = C1)", "Pattern", 0, 112, 1, "", 36).addRawValueObserver(v -> {
       firstPad = (int) Math.round(v);
@@ -128,6 +129,9 @@ public class RulesExtension extends ControllerExtension {
     number(look, "lineWidth", "Look", "Line: width", 1, 8, 1, "px", 2);
     number(look, "laneOpacity", "Look", "Lane: opacity", 0, 60, 1, "%", 25);
     number(look, "laneFade", "Look", "Lane: soft edge", 0, 10, 1, "px", 1);
+    choice(look, "playhead", "Playhead", "Playhead", "Bar", "Line");
+    number(look, "playheadOpacity", "Playhead", "Playhead: opacity", 5, 100, 1, "%", 20);
+    number(look, "playheadShift", "Playhead", "Playhead: later (+) or earlier (-)", -150, 150, 1, "ms", 0);
   }
 
   private void choice(Settings s, String key, String category, String label, String... names) {
@@ -195,6 +199,7 @@ public class RulesExtension extends ControllerExtension {
       topic("P" + i, "P " + i + " " + (there ? 1 : 0) + " " + (there ? clean(p.name().get()) : ""));
     }
     topic("M", "M " + meter.numerator().get() + " " + meter.denominator().get());
+    topic("B", "B " + String.format(Locale.ROOT, "%.3f", transport.tempo().value().getRaw()));
     topic("X", "X " + (transport.isPlaying().get() ? playing : -1));
     for (Map.Entry<String, String> o : options.entrySet()) topic("O" + o.getKey(), "O " + o.getKey() + " " + o.getValue());
     if (!ready) return;
