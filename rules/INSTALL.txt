@@ -1,0 +1,10 @@
+Rules 0.1 fuer Bitwig Studio auf dem Mac
+
+1. Rules.clap        nach  /Library/Audio/Plug-Ins/CLAP
+   (oder nur fuer dich nach  ~/Library/Audio/Plug-Ins/CLAP)
+2. Rules.bwextension nach  Dokumente/Bitwig Studio/Extensions
+3. In Bitwig: Settings > Controllers > Add controller > Rules > Rules
+4. Rules in einer Spur VOR die Drum Machine setzen, einen Clip im Launcher waehlen.
+
+Meldet der Mac beim ersten Start, das Plugin sei nicht pruefbar, im Terminal:
+   xattr -dr com.apple.quarantine /Library/Audio/Plug-Ins/CLAP/Rules.clap
