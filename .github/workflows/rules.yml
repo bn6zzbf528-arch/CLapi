@@ -43,6 +43,11 @@ jobs:
           codesign --force --deep --sign - build/Rules.clap
           codesign --verify --verbose build/Rules.clap
           lipo -info build/Rules.clap/Contents/MacOS/Rules
+      - name: Was das Plugin vom System verlangt
+        run: |
+          B=build/Rules.clap/Contents/MacOS/Rules
+          otool -arch x86_64 -L $B; vtool -arch x86_64 -show-build $B; nm -arch x86_64 -um $B
+          perl -MDynaLoader -e 'print DynaLoader::dl_load_file($ARGV[0]) ? "geladen\n" : DynaLoader::dl_error()."\n"' "$PWD/$B"
       - run: ctest --test-dir build --output-on-failure
       - run: python3 tests/verbund_test.py build/probe "$(cat /tmp/ext/classpath)"
       - name: Echtes Fenster
