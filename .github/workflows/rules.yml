@@ -22,8 +22,13 @@ jobs:
       - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --parallel
       - run: ctest --test-dir build --output-on-failure
       - run: python3 tests/verbund_test.py build/probe "$(cat /tmp/ext/classpath)"
+  # Mac-Rechner sind bei GitHub knapp, darum zwei Sorten. Jede baut fuer Intel UND
+  # Apple Silicon; es genuegt, wenn einer von beiden fertig wird.
   mac:
-    runs-on: macos-26-intel
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-26-intel, macos-15] }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -48,7 +53,7 @@ jobs:
           cp /tmp/ext/Rules.bwextension INSTALL.txt "pack/Rules 0.1/"
           mkdir dist && ditto -c -k --keepParent "pack/Rules 0.1" dist/Rules-0.1.zip
       - uses: actions/upload-artifact@v4
-        with: { name: Rules-0.1-macOS, path: rules/dist/* }
+        with: { name: 'Rules-0.1-${{ matrix.os }}', path: rules/dist/* }
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: Rules-Fenster, path: rules/build/fenster.png, if-no-files-found: warn }
+        with: { name: 'Fenster-${{ matrix.os }}', path: rules/build/fenster.png, if-no-files-found: warn }
