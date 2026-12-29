@@ -29,7 +29,8 @@ def check(what, got, want=True):
 def notes(t): return sorted(tuple(map(int, x.split(':'))) for x in t.split()[1:])
 sim = P('java', '-cp', classpath, 'Sim'); sim.ask(None, 'READY')
 plug = P(probe)
-def settle(t=.9): time.sleep(t)
+slow = float(os.environ.get('SLOW', 1))           # Leihrechner stocken gern
+def settle(t=.9): time.sleep(t * slow)
 def same(what, scene=0):
     a, b = sim.ask(f'dump {scene}', 'DUMP'), plug.ask('out', 'DUMP')
     n = [x for x in notes(a) if x[1] < float(a.split()[0]) * 4]

@@ -6,6 +6,7 @@ on:
     paths: ['rules/**', '.github/workflows/rules.yml']
   workflow_dispatch:
 env:
+  SLOW: 2.5
   API: https://maven.bitwig.com/com/bitwig/extension-api/25/extension-api-25.jar
 defaults:
   run:
