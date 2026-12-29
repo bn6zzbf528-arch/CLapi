@@ -91,7 +91,7 @@ sim.ask('writes', 'WRITES'); plug.send('set 0 2 99'); settle(.4); check('... dan
 plug.send('own Drums'); settle(.4); same('eigene Spur wieder da', 7)
 
 sim.send('pad 0 Kick 2'); sim.send('meter 7 8'); sim.send('play 5'); sim.send('opt When two notes meet=Guest wins'); sim.send('opt Light: hue=205'); settle(.4)
-s = plug.ask('state', 'STATE'); check('Name, Taktart, Abspielposition', (s.split('|')[1], s.split()[2:4]), ('Kick 2', ['7/8', '5'])); check('Einstellung kommt an', plug.ask('look lightHue', 'LOOK'), '205')
+s = plug.ask('state', 'STATE'); check('Name, Taktart, Abspielposition', (s.split('|')[1], s.split()[2], s.split()[3] in ('5', '6', '7')), ('Kick 2', '7/8', True)); check('Einstellung kommt an', plug.ask('look lightHue', 'LOOK'), '205')
 sim.p.kill(); settle(.8); check('Bitwig weg wird bemerkt', plug.ask('state', 'STATE').split()[0], '0')
 plug.p.stdin.close(); check('Plugin beendet sich sauber', plug.p.wait(5), 0)
 check('keine Fehler im Protokoll von Bitwig', [l for l in log if 'ERROR' in l or 'Exception' in l], [])

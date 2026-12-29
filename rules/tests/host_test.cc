@@ -18,7 +18,7 @@ int main(int argc, char** argv) {
   h.in.emplace_back(p, p + sizeof(n));
   h.Process(0, true, 120, 256);
   CHECK(h.out.size() == 1 && h.out[0] == std::vector<char>(p, p + sizeof(n)), "Noten gehen unveraendert durch");
-  const std::string state = "rules 1\nset windowWidth 1000\nclip 0 32\nnote 0 0 100 2500 0\nrule 0 1 0 3 1 0 -20 -1 0 0\nend\n";
+  const std::string state = "rules 1\nset windowWidth 1000\nclip 0 32\nnote 0 0 100 2500 0\nrule 0 1 0 3 1 0 -20 -1 0 0 0\nend\n";
   CHECK(h.Restore(state) && h.Save() == state, "Zustand geladen und wieder gespeichert");
   CHECK(!h.Restore("rules 1\nclip") && h.Save() == state, "Kaputter Zustand aendert nichts");
   h.plugin->on_main_thread(h.plugin);
