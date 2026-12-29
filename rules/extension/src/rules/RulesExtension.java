@@ -26,7 +26,7 @@ import java.util.Map;
  */
 public class RulesExtension extends ControllerExtension {
   static final int PADS = 16, STEPS = 192, SCENES = 64, DEVICES = 8, TICK_MS = 15;
-  private static final int QUIET_TICKS = 5;       // so lange muss nach einem Clipwechsel Ruhe sein
+  private static final int QUIET_TICKS = 8;       // so lange muss nach einem Clipwechsel Ruhe sein
 
   private final Link link = new Link();
   private CursorTrack track;
@@ -44,6 +44,7 @@ public class RulesExtension extends ControllerExtension {
   private int gen = 0, quiet = 0, firstPad = 36, shownPad = -1, playing = -1;
   private boolean ready = false, running = true;
   private String clipKey = "";
+  private double shownLength = 0;
 
   protected RulesExtension(RulesDefinition d, ControllerHost host) { super(d, host); }
 
@@ -173,7 +174,8 @@ public class RulesExtension extends ControllerExtension {
         clipKey = "";                             // andere Tasten = anderer Inhalt
       }
       final String k = key();
-      if (!k.equals(clipKey)) { clipKey = k; ++gen; ready = false; quiet = 0; }
+      if (!k.equals(clipKey)) { clipKey = k; ++gen; ready = false; quiet = 0; link.send("W"); }
+      if (!ready && clip.getLoopLength().get() != shownLength) { shownLength = clip.getLoopLength().get(); quiet = 0; }
       for (String line; (line = link.in.poll()) != null; ) command(line);
       if (!ready && ++quiet >= QUIET_TICKS) { ready = true; snapshot(null); }
       for (Link.Client c : link.clients) if (c.fresh) { c.fresh = false; greet(c); }

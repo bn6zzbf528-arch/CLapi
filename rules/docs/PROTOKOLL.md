@@ -13,6 +13,7 @@ Textzeilen (UTF-8, Ende mit Zeilenumbruch) über 127.0.0.1, Anschluss 48753 bis 
 | `M zähler nenner` | Taktart des Projekts |
 | `X schritt` | Abspielposition in Sechzehnteln, -1 = steht |
 | `O schlüssel wert` | Einstellung aus Bitwig, Auswahlen als Nummer ab 0 |
+| `W` | gleich kommt ein anderer Clip, bis dahin gelten keine Meldungen |
 | `C gen da szene name` | anderer Clip, danach folgen `L` und alle `N`, zum Schluss `E gen` |
 | `L gen viertel` | Loop-Länge |
 | `N gen pad schritt velocity dauer` | Note, Velocity 0 = leer |

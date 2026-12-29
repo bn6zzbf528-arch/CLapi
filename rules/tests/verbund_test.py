@@ -18,7 +18,13 @@ log = []; bad = 0
 def check(what, got, want=True):
     global bad
     ok = got == want
-    if not ok and isinstance(got, tuple) and isinstance(got[-1], list): got, want = got[:-1] + (sorted(set(got[-1]) - set(want[-1])),), want[:-1] + (sorted(set(want[-1]) - set(got[-1])),)
+    def brief(a, b):                              # von langen Notenlisten nur den Unterschied zeigen
+        if type(a) != type(b): return a
+        if isinstance(a, tuple) and len(a) == len(b): return tuple(brief(x, y) for x, y in zip(a, b))
+        if isinstance(a, list): return ['...'] + [x for x in a if x not in b]
+        if isinstance(a, str) and len(a) > 60: return '... ' + ' '.join(x for x in a.split() if x not in b.split())
+        return a
+    if not ok: got, want = brief(got, want), brief(want, got)
     print(('ok  ' if ok else 'FEHLER ') + what + ('' if ok else f'\n      ist  {got}\n      soll {want}')); bad += not ok
 def notes(t): return sorted(tuple(map(int, x.split(':'))) for x in t.split()[1:])
 sim = P('java', '-cp', classpath, 'Sim'); sim.ask(None, 'READY')
@@ -77,6 +83,8 @@ for i in range(12): sim.send(f'select {[7, 1][i % 2]}'); time.sleep(.03)
 settle(1); sim.send('select 7'); settle(); check('hektisches Umschalten schadet nicht', (plug.ask('out', 'DUMP'), notes(sim.ask('dump 7', 'DUMP'))), (one, notes(one)))
 check('... auch dem anderen nicht', notes(sim.ask('dump 1', 'DUMP')), [(0, 0, 100)])
 
+sim.send('late 400'); sim.send('select 1'); settle(1.2); sim.send('select 7'); settle(1.4); sim.send('late 10')
+check('Laenge trifft verspaetet ein: nichts wird gekuerzt', (plug.ask('out', 'DUMP'), plug.ask('rules', 'RULES'), notes(sim.ask('dump 7', 'DUMP')), sim.ask('dump 1', 'DUMP')), (one, r1, notes(one), '4.0 0:0:100'))
 plug.ask('save', 'SAVED'); plug.send('set 0 1 50'); plug.ask('load', 'LOADED'); settle(); 
 plug.send('own Bass'); settle(.3); check('fremde Spur gewaehlt', plug.ask('state', 'STATE').split()[0], '1')
 sim.ask('writes', 'WRITES'); plug.send('set 0 2 99'); settle(.4); check('... dann wird nichts geschrieben', sim.ask('writes', 'WRITES'), '0')

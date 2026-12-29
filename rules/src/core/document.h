@@ -93,6 +93,9 @@ class Document {
   std::array<std::array<Slot, kMaxSteps>, kPads> grid_;
   double want_beats_ = 0, seen_beats_ = 0, len_wrote_ = -1e9, len_reported_ = -1e9, now_ = 0;
   int len_tries_ = 0;
+  bool known_ = false;                            // war der Clip beim Oeffnen schon bekannt?
+  Pattern arrived_;                               // so kannten wir ihn da
+  double arrived_at_ = -1e9;
   std::vector<std::string> out_;
 };
 

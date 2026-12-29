@@ -17,6 +17,7 @@ public class Sim {
   static final Map<Integer, ClipData> clips = new TreeMap<>();
   static int selected = 0, baseKey = 0, writes = 0;
   static boolean started = false;
+  static int lateLength = 10;
 
   /** Jedes Bitwig-Objekt ist ein Knoten; Werte merken sich ihren Inhalt und ihre Beobachter. */
   static class Node implements InvocationHandler {
@@ -167,8 +168,8 @@ public class Sim {
     MAIN.schedule(() -> {
       put(CLIP + ".exists", c != null);
       put(CLIP + ".clipLauncherSlot.sceneIndex", s);
-      if (c != null) put(CLIP + ".getLoopLength", c.beats);
     }, 10, TimeUnit.MILLISECONDS);
+    MAIN.schedule(() -> { if (c != null && clips.get(selected) == c) put(CLIP + ".getLoopLength", c.beats); }, lateLength, TimeUnit.MILLISECONDS);
   }
 
   static void command(String line) {
@@ -181,6 +182,7 @@ public class Sim {
       case "pad": { final boolean there = a.length > 2; put(PADS + ".getItemAt[" + a[1] + "].exists", there); put(PADS + ".getItemAt[" + a[1] + "].name", there ? line.split(" ", 3)[2] : ""); break; }
       case "track": put(TRACK + ".name", line.substring(6)); break;
       case "move": { clips.put(Integer.parseInt(a[2]), clips.remove(Integer.parseInt(a[1]))); break; }
+      case "late": lateLength = Integer.parseInt(a[1]); break;
       case "meter": put("host.createTransport.timeSignature.numerator", Integer.parseInt(a[1])); put("host.createTransport.timeSignature.denominator", Integer.parseInt(a[2])); break;
       case "play": put("host.createTransport.isPlaying", !a[1].equals("-1")); put(CLIP + ".playingStep", Integer.parseInt(a[1])); break;
       case "opt": put("set:" + line.substring(4, line.lastIndexOf('=')), value(line.substring(line.lastIndexOf('=') + 1))); break;

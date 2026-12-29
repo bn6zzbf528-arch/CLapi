@@ -76,8 +76,8 @@ void Document::Connected(bool on) {
   if (online_ == on) return;
   online_ = on;
   if (!on) {
-    if (clip_ && !foreign_) clips_[scene_] = pattern_;
-    clip_ = drums_ = false;
+    if (clip_ && !foreign_ && !loading_) clips_[scene_] = pattern_;
+    clip_ = drums_ = loading_ = false;
     gen_ = scene_ = playing_ = -1;
     undo_.clear();
   }
@@ -128,6 +128,11 @@ void Document::Receive(const std::string& line, double now) {
       Touch();
       return;
     }
+    case 'W':                                               // gleich kommt ein anderer Clip: bis dahin nichts mehr glauben
+      if (clip_ && !foreign_ && !loading_) clips_[scene_] = pattern_;
+      loading_ = true;
+      gen_ = -1;
+      return;
     case 'C': {                                             // ein anderer Clip: ab hier folgt sein ganzer Inhalt
       int there = 0, scene = -1, gen = -1;
       in >> gen >> there >> scene;
@@ -147,6 +152,14 @@ void Document::Receive(const std::string& line, double now) {
       int gen = -1;
       double beats = 0;
       if (!(in >> gen >> beats) || gen != gen_) return;
+      // Kommt die Laenge eines eben geoeffneten Clips erst nach seinen Noten an,
+      // hat niemand gekuerzt oder verlaengert: noch einmal von vorn einlesen.
+      if (clip_ && !foreign_ && !loading_ && now - arrived_at_ < 1000 && len_wrote_ < arrived_at_ && undo_.empty() && std::fabs(beats - seen_beats_) > .001) {
+        if (known_) clips_[scene_] = arrived_; else clips_.erase(scene_);
+        seen_beats_ = beats;
+        Snapshot(now);
+        return;
+      }
       seen_beats_ = beats;
       len_reported_ = now;
       return;
@@ -171,7 +184,8 @@ void Document::Receive(const std::string& line, double now) {
 }
 
 // Der Clip ist vollstaendig da. Kennen wir ihn schon?
-void Document::Snapshot(double) {
+void Document::Snapshot(double now) {
+  arrived_at_ = now;
   foreign_ = !own_track_.empty() && track_ != own_track_;
   if (!clip_ || foreign_) { Touch(); return; }
   Pattern fresh;
@@ -193,8 +207,10 @@ void Document::Snapshot(double) {
   if (here != clips_.end() && differences(here->second) <= std::max(4, notes / 4)) from = scene_;
   else for (auto& c : clips_) if (has_rules(c.second) && differences(c.second) == 0) { from = c.first; break; }   // verschoben
 
+  known_ = from >= 0;
   if (from < 0) pattern_ = fresh;
   else {
+    arrived_ = clips_[from];
     pattern_ = clips_[from];
     if (from != scene_) clips_.erase(from);
     if (pattern_.steps != fresh.steps) { const Pattern o = pattern_; Resize(&pattern_, o, fresh.steps, options_); }
@@ -347,14 +363,14 @@ void Document::EndEdit() {
 }
 
 void Document::SetNote(int pad, int step, int vel) {
-  if (where() != Where::kReady || pad < 0 || pad >= kPads || step < 0 || step >= pattern_.steps) return;
+  if (loading_ || where() != Where::kReady || pad < 0 || pad >= kPads || step < 0 || step >= pattern_.steps) return;
   Note& n = pattern_.base[pad][step];
   if (vel <= 0) n = Note();
   else n.vel = std::min(127, vel);
   Changed();
 }
 void Document::SetSteps(int steps) {
-  if (where() != Where::kReady || steps == pattern_.steps) return;
+  if (loading_ || where() != Where::kReady || steps == pattern_.steps) return;
   if (!orig_steps_) { original_ = pattern_; orig_steps_ = pattern_.steps; }     // Zurueckziehen bringt alles wieder
   Resize(&pattern_, original_, steps, options_);
   dirty_ = true;
@@ -364,20 +380,21 @@ void Document::SetSteps(int steps) {
   Refresh();
 }
 void Document::AddRule(int pad, Rule r) {
-  if (pattern_.rules[pad].size() >= static_cast<size_t>(kMaxRules)) return;
+  if (loading_ || pattern_.rules[pad].size() >= static_cast<size_t>(kMaxRules)) return;
   r.id = next_id_++;
   pattern_.rules[pad].push_back(r);
   Changed();
 }
-void Document::ChangeRule(int pad, const Rule& r) { for (auto& x : pattern_.rules[pad]) if (x.id == r.id) x = r; Changed(); }
+void Document::ChangeRule(int pad, const Rule& r) { if (loading_) return; for (auto& x : pattern_.rules[pad]) if (x.id == r.id) x = r; Changed(); }
 void Document::RemoveRule(int pad, int id) {
+  if (loading_) return;
   auto& l = pattern_.rules[pad];
   l.erase(std::remove_if(l.begin(), l.end(), [id](const Rule& r) { return r.id == id; }), l.end());
   Changed();
 }
-void Document::ApplyRule(int pad, int id) { Apply(&pattern_, pad, id, options_); Changed(); }
+void Document::ApplyRule(int pad, int id) { if (loading_) return; Apply(&pattern_, pad, id, options_); Changed(); }
 void Document::Undo() {
-  if (undo_.empty() || where() != Where::kReady) return;
+  if (loading_ || undo_.empty() || where() != Where::kReady) return;
   const int steps = pattern_.steps;
   pattern_ = undo_.back();
   undo_.pop_back();
