@@ -16,6 +16,7 @@ struct Pad { bool exists = false; std::string name, label; };   // label = gekue
 class Document {
  public:
   enum class Where { kOffline, kOtherTrack, kNoDrums, kNoClip, kReady };
+  Document() { result_ = Run(pattern_, options_); }
 
   // --- Leitung ---
   void Connected(bool on);

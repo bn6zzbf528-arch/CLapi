@@ -10,7 +10,7 @@ class P:
         if line: s.send(line)
         while True:
             l = s.p.stdout.readline()
-            if not l: raise SystemExit('Prozess beendet')
+            if not l: raise SystemExit(f'{s.p.args[0]} beendet: {s.p.wait()}')
             l = l.rstrip('\n')
             if l.startswith(word): return l[len(word):].strip()
             print('   ', l); log.append(l)
@@ -36,7 +36,7 @@ s = plug.ask('state', 'STATE')
 check('verbunden, noch kein Clip', s.split()[0], '3')
 check('Namen gelesen und gekuerzt', s.split('|')[1:17], ['KICK LONG' if 0 else 'Kick Long','Rimshot','Snare','Handclap','-','Low Conga','Cl HH Short','Mid Conga','Pedal Hihat','High Conga','Op HH Med','-','Cowbell','Cymbal','Maracas','Clave'])
 
-sim.send('select 0'); plug.send('create'); settle()
+sim.send('select 0'); settle(.3); plug.send('create'); settle()
 check('Clip im leeren Slot angelegt', plug.ask('state', 'STATE').split()[:2], ['4', '32'])
 for x in range(0, 32, 4): plug.send(f'set 0 {x} 120')
 for x in range(32): plug.send(f'set 6 {x} 71')
